@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DoneDrop: TeamTick Hack — Framer Studio Edition</title>
+  <meta name="description" content="Framer-inspired collaborative task board for Hackathon Team Alpha with workload distribution, subtasks, audit trail, and sprint export." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <!-- Ambient Framer Background Layers -->
+  <div class="bg-grid" aria-hidden="true"></div>
+  <div class="bg-glow bg-glow-1" aria-hidden="true"></div>
+  <div class="bg-glow bg-glow-2" aria-hidden="true"></div>
+  <canvas id="confetti-canvas" aria-hidden="true"></canvas>
+
+  <!-- Floating Glassmorphic Pill Navbar -->
+  <header class="nav-wrapper">
+    <nav class="floating-nav" aria-label="Primary navigation">
+      <div class="nav-brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none">
+            <path d="M5 4h14v5.5H12L5 4Z" fill="currentColor" opacity="0.95"/>
+            <path d="M5 9.5h7l7 5.5H5V9.5Z" fill="currentColor" opacity="0.72"/>
+            <path d="M5 15h7v5l-7-5Z" fill="#0099ff"/>
+          </svg>
+        </span>
+        <span class="brand-name">DoneDrop</span>
+        <span class="version-pill">TeamTick Hack</span>
+      </div>
+
+      <div class="nav-status" id="sync-status" title="LocalStorage Persistence Active">
+        <span class="pulse-dot"></span>
+        <span id="nav-summary-text">Hackathon Team Alpha · 0% shipped</span>
+      </div>
+
+      <div class="nav-actions">
+        <button id="btn-workload-toggle" class="nav-btn" title="Toggle Team Workload Distribution">Workload</button>
+        <button id="btn-audit-drawer" class="nav-btn" title="View Team Activity Audit Log">Audit Log</button>
+        <button id="btn-export-sprint" class="nav-btn" title="Export Sprint Summary (MD / CSV / JSON)">Export</button>
+        <label class="nav-btn file-label" title="Import tasks from JSON">
+          Import
+          <input type="file" id="import-input" accept=".json" hidden />
+        </label>
+        <button id="btn-reset-demo" class="nav-btn muted-btn" title="Reset to 35-task Hackathon Team Alpha demo">Reset</button>
+        <button id="theme-toggle" class="nav-icon-btn" aria-label="Toggle theme" title="Switch theme">
+          <span id="theme-icon">☀</span>
+        </button>
+        <button id="btn-open-create-modal" class="btn-framer btn-nav-cta">
+          <span>+ Add Task</span>
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <main class="container">
+    <!-- Hero Header -->
+    <section class="hero reveal">
+      <div class="hero-kicker">
+        <span class="kicker-dot"></span>
+        <span>Hackathon Team Alpha · Collaborative Execution Board</span>
+      </div>
+      <h1 class="hero-title">
+        Assign roles. Track hours.<br />
+        <span class="gradient-text">Drop every sprint task into done.</span>
+      </h1>
+      <p class="hero-subtitle">
+        A Framer-inspired collaborative board for Priya, Arjun, Meera, and Rahul — complete with workload telemetry, subtask checklists, audit trails, and Markdown/CSV sprint exports.
+      </p>
+
+      <!-- Team Avatar Strip -->
+      <div class="team-strip" id="team-strip" aria-label="Hackathon Team Alpha members"></div>
+    </section>
+
+    <!-- Bento Progress Dashboard -->
+    <section class="bento-grid reveal" aria-label="Sprint progress analytics">
+      <!-- Bento Card 1: Completion Ring -->
+      <article class="bento-card spotlight-card">
+        <div class="card-top">
+          <span class="card-label">Sprint Completion</span>
+          <span id="completion-badge" class="status-pill">0% Done</span>
+        </div>
+
+        <div class="ring-layout">
+          <div class="ring-container">
+            <svg class="progress-ring" viewBox="0 0 140 140" aria-label="Sprint completion ring">
+              <defs>
+                <linearGradient id="framerRingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#0099ff" />
+                  <stop offset="55%" stop-color="#8b7cf6" />
+                  <stop offset="100%" stop-color="#10b981" />
+                </linearGradient>
+              </defs>
+              <circle class="ring-track" cx="70" cy="70" r="56"></circle>
+              <circle class="ring-progress" id="progress-ring-fill" cx="70" cy="70" r="56"></circle>
+            </svg>
+            <div class="ring-readout">
+              <span id="ring-percent" class="ring-percent">0%</span>
+              <span id="ring-fraction" class="ring-fraction">0 / 0</span>
+            </div>
+          </div>
+
+          <div class="ring-caption">
+            <h2 id="momentum-title">Hackathon Velocity</h2>
+            <p id="momentum-sub">Track completed tasks, hours invested, and urgent blockers in real time.</p>
+          </div>
+        </div>
+      </article>
+
+      <!-- Bento Card 2: 2x2 Live Telemetry -->
+      <article class="bento-card spotlight-card">
+        <div class="card-top">
+          <span class="card-label">Live Telemetry</span>
+          <span class="kbd-hint">Press N to add · / to search</span>
+        </div>
+
+        <div class="metrics-grid">
+          <div class="metric-tile">
+            <span class="metric-label">Active Workload</span>
+            <strong id="stat-pending-count" class="metric-val">0 Tasks</strong>
+          </div>
+          <div class="metric-tile">
+            <span class="metric-label">Hours Invested</span>
+            <strong id="stat-hours-metric" class="metric-val c-accent">0h / 0h</strong>
+          </div>
+          <div class="metric-tile">
+            <span class="metric-label">Deadline Alerts</span>
+            <strong id="stat-alerts-metric" class="metric-val c-red">0 Overdue · 0 Today</strong>
+          </div>
+          <div class="metric-tile"> 
+            <span class="metric-label">Urgent Focus</span>
+            <strong id="stat-urgent-metric" class="metric-val c-orange">0 Urgent</strong>
+          </div>
+        </div>
+      </article>
+
+      <!-- Bento Card 3: Priority Velocity -->
+      <article class="bento-card spotlight-card"> 
+        <div class="card-top">
+          <span class="card-label">Priority Breakdown</span>
+          <span class="card-sublabel">Done / Total</span>
+        </div>
+
+        <div class="priority-stack">
+          <div class="p-row">
+            <div class="p-head">
+              <span class="p-dot p-urgent"></span>
+              <span>Urgent</span>
+              <span id="count-urgent" class="p-ratio">0/0</span>
+            </div>
+            <div class="p-track"><div id="bar-urgent" class="p-fill f-urgent" style="width: 0%"></div></div>
+          </div>
+
+          <div class="p-row">
+            <div class="p-head">
+              <span class="p-dot p-high"></span>
+              <span>High</span>
+              <span id="count-high" class="p-ratio">0/0</span>
+            </div>
+            <div class="p-track"><div id="bar-high" class="p-fill f-high" style="width: 0%"></div></div>
+          </div>
+
+          <div class="p-row">
+            <div class="p-head">
+              <span class="p-dot p-medium"></span>
+              <span>Medium</span>
+              <span id="count-medium" class="p-ratio">0/0</span>
+            </div>
+            <div class="p-track"><div id="bar-medium" class="p-fill f-medium" style="width: 0%"></div></div>
+          </div>
+
+          <div class="p-row">
+            <div class="p-head">
+              <span class="p-dot p-low"></span>
+              <span>Low</span>
+              <span id="count-low" class="p-ratio">0/0</span>
+            </div>
+            <div class="p-track"><div id="bar-low" class="p-fill f-low" style="width: 0%"></div></div>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <!-- Team Workload Distribution & Burnout Prevention -->
+    <section id="workload-section" class="workload-section reveal" aria-label="Team workload distribution">
+      <div class="workload-card spotlight-card">
+        <div class="workload-header">
+          <div>
+            <span class="card-label">Burnout Prevention</span>
+            <h3 class="workload-title">Team Workload Distribution</h3>
+            <p class="workload-desc">Live allocation of tasks, completion rate, and estimated hours across Hackathon Team Alpha.</p>
+          </div>
+          <button id="btn-close-workload" class="icon-close-btn" title="Hide Workload Section" aria-label="Hide Workload Section">✕</button>
+        </div>
+
+        <div id="workload-bars-container" class="workload-grid"></div>
+      </div>
+    </section>
+
+    <!-- Workspace Controls & Filters -->
+    <section class="workspace-section reveal" aria-label="Task board">
+      <div class="controls-bar">
+        <div class="segmented-control" role="tablist" aria-label="Filter tasks">
+          <button class="seg-btn active" data-tab="all" role="tab">
+            All <span class="tab-count" id="tab-count-all">0</span>
+          </button>
+          <button class="seg-btn" data-tab="pending" role="tab">
+            Pending <span class="tab-count" id="tab-count-pending">0</span>
+          </button>
+          <button class="seg-btn" data-tab="completed" role="tab">
+            Completed <span class="tab-count" id="tab-count-completed">0</span>
+          </button>
+          <button class="seg-btn" data-tab="high-priority" role="tab">
+            🔥 High Priority <span class="tab-count" id="tab-count-urgent">0</span>
+          </button>
+          <button class="seg-btn" data-tab="overdue" role="tab">
+            Overdue <span class="tab-count" id="tab-count-overdue">0</span>
+          </button>
+        </div>
+
+        <div class="search-wrap">
+          <span class="search-icon" aria-hidden="true">⌕</span>
+          <input type="text" id="search-input" placeholder="Search tasks, roles, assignees..." autocomplete="off" aria-label="Search tasks" />
+          <button id="btn-clear-search" class="clear-search-btn hidden" title="Clear search" aria-label="Clear search">✕</button>
+          <kbd class="search-kbd">/</kbd>
+        </div>
+      </div>
+
+      <div class="secondary-filters">
+        <div class="filter-chip-group">
+          <label for="filter-priority">Priority</label>
+          <select id="filter-priority">
+            <option value="all">All Priorities</option>
+            <option value="Urgent">Urgent</option>
+            <option value="High">High</option>
+            <option value="Medium">Medium</option>
+            <option value="Low">Low</option>
+          </select>
+        </div>
+
+        <div class="filter-chip-group">
+          <label for="filter-role">Role</label>
+          <select id="filter-role">
+            <option value="all">All Roles</option>
+            <option value="Frontend">Frontend</option>
+            <option value="Backend">Backend</option>
+            <option value="Design">Design</option>
+            <option value="Documentation">Documentation</option>
+          </select>
+        </div>
+
+        <div class="filter-chip-group">
+          <label for="filter-assignee">Assignee</label>
+          <select id="filter-assignee">
+            <option value="all">All Team Members</option>
+          </select>
+        </div>
+
+        <div class="filter-chip-group">
+          <label for="sort-tasks">Sort</label>
+          <select id="sort-tasks">
+            <option value="priority">Priority (Urgent First)</option>
+            <option value="dueDate">Due Date (Earliest First)</option>
+            <option value="estimatedHours">Estimated Hours</option>
+            <option value="title">Alphabetical (A-Z)</option>
+          </select>
+        </div>
+
+        <button id="btn-reset-filters" class="btn-reset-filters hidden">Reset filters ✕</button>
+      </div>
+
+      <div class="stream-header">
+        <span id="rendered-tasks-count" class="stream-count">Showing 0 of 0 tasks</span>
+        <span class="stream-tip">Click checkbox to complete · Click any card for checklist & history</span>
+      </div>
+
+      <!-- Responsive Framer Card Grid -->
+      <div id="tasks-grid" class="tasks-grid" aria-live="polite"></div>
+
+      <div id="empty-state" class="empty-panel hidden">
+        <div class="empty-glyph">◇</div>
+        <h3>No matching tasks found</h3>
+        <p>Try clearing search keywords or resetting your active filter tabs.</p>
+        <button id="btn-empty-reset" class="btn-secondary">Clear All Filters</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- Create / Edit Task Modal -->
+  <div id="modal-task-form" class="modal-backdrop hidden">
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="modal-task-form-title">
+      <div class="modal-header">
+        <div>
+          <h2 id="modal-task-form-title" class="modal-title">Create New Task</h2>
+          <p class="modal-subtitle">Assign team ownership, priority, hours, and checklist steps.</p>
+        </div>
+        <button id="btn-close-task-form" class="icon-close-btn" aria-label="Close modal">✕</button>
+      </div>
+
+      <div class="demo-fill-bar">
+        <button type="button" id="btn-demo-quick-fill" class="btn-demo-fill">
+          ✨ Quick Demo Fill: <strong>Integrate Stripe Webhooks (Urgent)</strong>
+        </button>
+      </div>
+
+      <form id="task-form" class="modal-form" novalidate>
+        <input type="hidden" id="form-task-id" value="" />
+
+        <div class="form-field">
+          <label for="form-title">Task Title *</label>
+          <input type="text" id="form-title" placeholder="e.g. Integrate Stripe Webhooks" required maxlength="140" />
+          <span id="err-title" class="form-error hidden">Task title is required.</span>
+        </div>
+
+        <div class="form-field">
+          <label for="form-description">Detailed Description</label>
+          <textarea id="form-description" rows="3" placeholder="Outline requirements, endpoints, or design specs..."></textarea>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="form-field">
+            <label for="form-priority">Priority Level *</label>
+            <select id="form-priority" required>
+              <option value="Urgent">🔥 Urgent</option>
+              <option value="High">⚠️ High</option>
+              <option value="Medium" selected>⚡ Medium</option>
+              <option value="Low">🌱 Low</option>
+            </select>
+          </div>
+
+          <div class="form-field">
+            <label for="form-role">Role *</label>
+            <select id="form-role" required>
+              <option value="Backend">Backend</option>
+              <option value="Frontend">Frontend</option>
+              <option value="Design">Design</option>
+              <option value="Documentation">Documentation</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="form-field">
+            <label for="form-assignee">Assignee *</label>
+            <select id="form-assignee" required></select>
+          </div>
+
+          <div class="form-field">
+            <label for="form-hours">Estimated Hours *</label>
+            <input type="number" id="form-hours" min="0.5" step="0.5" value="3" required />
+          </div>
+        </div>
+
+        <div class="form-field">
+          <label for="form-due-date">Due Date & Time *</label>
+          <input type="datetime-local" id="form-due-date" required />
+          <span class="form-helper">Stored in ISO 8601 UTC; displayed in local time with live countdown alerts.</span>
+          <span id="err-due-date" class="form-error hidden">A valid due date is required.</span>
+        </div>
+
+        <div class="form-field">
+          <div class="subtasks-head">
+            <label>Subtask Checklist Breakdown</label>
+            <span id="form-subtasks-count" class="subtasks-pill">0 items</span>
+          </div>
+          <div id="form-subtasks-list" class="form-subtasks-list"></div>
+          <div class="subtask-add-row">
+            <input type="text" id="input-new-subtask" placeholder="Add checklist item and press Enter..." />
+            <button type="button" id="btn-add-subtask-item" class="btn-secondary">Add Item</button>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" id="btn-cancel-task-form" class="btn-secondary">Cancel</button>
+          <button type="submit" id="btn-submit-task-form" class="btn-framer">
+            <span id="btn-submit-label">Save Task</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Task Detail Inspection Modal -->
+  <div id="modal-task-detail" class="modal-backdrop hidden">
+    <div class="modal-dialog modal-detail" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <div>
+          <div class="detail-badges">
+            <span id="detail-priority-badge" class="pill-tag">Priority</span>
+            <span id="detail-role-badge" class="pill-tag">Role</span>
+            <span id="detail-countdown-badge" class="pill-tag">Due</span>
+          </div>
+          <h2 id="detail-task-title" class="modal-title">Task Title</h2>
+        </div>
+        <button id="btn-close-task-detail" class="icon-close-btn" aria-label="Close modal">✕</button>
+      </div>
+
+      <div class="detail-body">
+        <div class="detail-section">
+          <h4>Description</h4>
+          <p id="detail-task-description" class="detail-desc"></p>
+        </div>
+
+        <div class="detail-meta-grid">
+          <div class="detail-meta-card">
+            <span class="meta-k">Assigned Member</span>
+            <div class="detail-member">
+              <span id="detail-member-avatar" class="member-avatar">PP</span>
+              <div>
+                <strong id="detail-member-name">Priya Patel</strong>
+                <small id="detail-member-role">Backend Lead</small>
+              </div>
+            </div>
+          </div>
+
+          <div class="detail-meta-card">
+            <span class="meta-k">Estimated Workload</span>
+            <strong id="detail-task-hours" class="meta-v">4 Hours</strong>
+          </div>
+
+          <div class="detail-meta-card">
+            <span class="meta-k">Deadline (Local Time)</span>
+            <strong id="detail-task-deadline" class="meta-v">—</strong>
+          </div>
+
+          <div class="detail-meta-card">
+            <span class="meta-k">Status</span>
+            <strong id="detail-task-status" class="meta-v">Pending</strong>
+          </div>
+        </div>
+
+        <div class="detail-section">
+          <h4>Checklist Breakdown (<span id="detail-subtasks-progress">0/0</span>)</h4>
+          <div id="detail-subtasks-container" class="detail-subtasks-list"></div>
+        </div>
+
+        <div class="detail-section">
+          <h4>Task History</h4>
+          <div id="detail-logs-container" class="detail-logs-list"></div>
+        </div>
+      </div>
+
+      <div class="modal-footer detail-footer">
+        <button id="btn-delete-task" class="btn-danger-ghost">Delete Task</button>
+        <div class="footer-right">
+          <button id="btn-edit-current-task" class="btn-secondary">Edit Details</button>
+          <button id="btn-toggle-complete-detail" class="btn-framer">
+            <span id="btn-toggle-complete-label">Mark Complete</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Export Sprint Summary Modal -->
+  <div id="modal-export-sprint" class="modal-backdrop hidden">
+    <div class="modal-dialog modal-export" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <div>
+          <h2 class="modal-title">Export Sprint Summary</h2>
+          <p class="modal-subtitle">Generate Markdown, CSV spreadsheet, or full JSON backup.</p>
+        </div>
+        <button id="btn-close-export" class="icon-close-btn" aria-label="Close modal">✕</button>
+      </div>
+
+      <div class="export-tabs">
+        <button class="export-tab active" data-export="markdown">Markdown (.md)</button>
+        <button class="export-tab" data-export="csv">CSV Spreadsheet (.csv)</button>
+        <button class="export-tab" data-export="json">JSON Backup (.json)</button>
+      </div>
+
+      <div class="export-body">
+        <div class="export-bar">
+          <span class="card-label">Live Generated Report</span>
+          <div class="footer-right">
+            <button id="btn-copy-export" class="btn-secondary btn-sm">Copy</button>
+            <button id="btn-download-export" class="btn-framer btn-sm">
+              <span id="btn-download-label">Download .md</span>
+            </button>
+          </div>
+        </div>
+        <pre id="export-preview-content" class="export-preview"></pre>
+      </div>
+    </div>
+  </div>
+
+  <!-- Activity Audit Drawer -->
+  <div id="drawer-audit" class="drawer-backdrop hidden">
+    <aside class="drawer-panel" role="dialog" aria-modal="true" aria-label="Team Activity Audit Trail">
+      <div class="modal-header">
+        <div>
+          <h3 class="modal-title">Team Activity Audit Trail</h3>
+          <p class="modal-subtitle">Chronological record of Hackathon Team Alpha events.</p>
+        </div>
+        <button id="btn-close-audit-drawer" class="icon-close-btn" aria-label="Close drawer">✕</button>
+      </div>
+      <div id="audit-trail-list" class="audit-list"></div>
+    </aside>
+  </div>
+
+  <!-- Floating Toast -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite">
+    <span id="toast-message"></span>
+    <button id="toast-undo" class="toast-undo hidden">Undo</button>
+  </div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
